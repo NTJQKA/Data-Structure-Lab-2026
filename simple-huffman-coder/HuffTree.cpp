@@ -9,25 +9,25 @@ using namespace std;
 
 
 /*
-¹ş·òÂüÊ÷Óë±àÂëÄ£¿éËµÃ÷
+å“ˆå¤«æ›¼æ ‘ä¸ç¼–ç æ¨¡å—è¯´æ˜
 
-ĞèÒªÊäÈë£º
-À´×ÔAÄ£¿é std::array<std::uint64_t,256> frequency
-frequency[i]£º×Ö½Úi¶ÔÓ¦µÄ³öÏÖÆµ´Î
+éœ€è¦è¾“å…¥ï¼š
+æ¥è‡ªAæ¨¡å— std::array<std::uint64_t,256> frequency
+frequency[i]ï¼šå­—èŠ‚iå¯¹åº”çš„å‡ºç°é¢‘æ¬¡
 
-¶ÔÍâÊä³ö£º
-char_code[256][100] È«¾ÖÊı×é
-char_code[ch]£º´ú±í×Ö½Úch¶ÔÓ¦µÄ¹ş·òÂü±àÂë×Ö·û´®£¨0¡¢1×é³É£©
+å¯¹å¤–è¾“å‡ºï¼š
+char_code[256][100] å…¨å±€æ•°ç»„
+char_code[ch]ï¼šä»£è¡¨å­—èŠ‚chå¯¹åº”çš„å“ˆå¤«æ›¼ç¼–ç å­—ç¬¦ä¸²ï¼ˆ0ã€1ç»„æˆï¼‰
 
-µ÷ÓÃË³Ğò£º
-1.HuffTree<char>* tree=HuffmanBuild<char>(stats.frequency);  ¹¹½¨¹ş·òÂüÊ÷
+è°ƒç”¨é¡ºåºï¼š
+1.HuffTree<char>* tree=HuffmanBuild<char>(stats.frequency);  æ„å»ºå“ˆå¤«æ›¼æ ‘
 2.char temp[100]={0};
-  HuffmanCode<char>(tree->getRoot(),temp,0);    Éú³É±àÂë£¬Ğ´Èëchar_code
-3.ÈÎÎñÍê³Éºóµ÷ÓÃdeleteHuffTree(tree->getRoot());
+  HuffmanCode<char>(tree->getRoot(),temp,0);    ç”Ÿæˆç¼–ç ï¼Œå†™å…¥char_code
+3.ä»»åŠ¡å®Œæˆåè°ƒç”¨deleteHuffTree(tree->getRoot());
 */
 
 
-//¹ş·òÂü½Úµã
+//å“ˆå¤«æ›¼èŠ‚ç‚¹
 template<typename T>
 struct HuffNode
 {
@@ -35,25 +35,25 @@ struct HuffNode
 	int weight;
 	HuffNode<T>* left;
 	HuffNode<T>* right;
-	//¹¹Ôìº¯Êı
+	//æ„é€ å‡½æ•°
 	HuffNode(T v = 0, int w = 0) :val(v), weight(w), left(nullptr), right(nullptr) {}
 };
 
-//¹ş·òÂüÊ÷
+//å“ˆå¤«æ›¼æ ‘
 template<typename T>
 class HuffTree {
 public:
 	HuffNode<T>* root;
-	//¹¹ÔìÊ÷
+	//æ„é€ æ ‘
 	HuffTree() { root = nullptr; }
 	HuffTree(HuffNode<T>* r) { root = r; }
-	//·µ»Ø¸ù½Úµã
+	//è¿”å›æ ¹èŠ‚ç‚¹
 	HuffNode<T>* getRoot() {
 		return root;
 	}
 };
 
-//×îĞ¡¶Ñ
+//æœ€å°å †
 template<typename T>
 class MinHeap {
 private:
@@ -63,11 +63,11 @@ public:
 	MinHeap() {
 		size = 0;
 	}
-	//²åÈë¶ÑÔªËØ
+	//æ’å…¥å †å…ƒç´ 
 	void insert(HuffTree<T>* t) {
 		heap[++size] = t;
 		int cur = size;
-		//ÏòÉÏµ÷Õû
+		//å‘ä¸Šè°ƒæ•´
 		while (cur > 1) {
 			int parent = cur / 2;
 			if (heap[parent]->getRoot()->weight > heap[cur]->getRoot()->weight) {
@@ -81,12 +81,12 @@ public:
 			}
 		}
 	}
-	//É¾³ı¶Ñ¶¥
+	//åˆ é™¤å †é¡¶
 	HuffTree<T>* removefirst() {
 		if (size == 0)return nullptr;
 		HuffTree<T>* res = heap[1];
 		heap[1] = heap[size--];
-		//ÏòÏÂµ÷Õû
+		//å‘ä¸‹è°ƒæ•´
 		int cur = 1;
 		while (true) {
 			int left = cur * 2;
@@ -112,11 +112,11 @@ public:
 };
 
 
-//¹¹½¨¹ş·òÂüÊ÷
+//æ„å»ºå“ˆå¤«æ›¼æ ‘
 template<typename T>
 HuffTree<T>* HuffmanBuild(const std::array<std::uint64_t, 256>& freq) {
 	MinHeap<T>* forest = new MinHeap<T>();
-	//±éÀú0~255£¬Ö»°ÑÆµ´Î>0µÄ×Ö½ÚÉú³ÉÒ¶×Ó½Úµã
+	//éå†0~255ï¼ŒåªæŠŠé¢‘æ¬¡>0çš„å­—èŠ‚ç”Ÿæˆå¶å­èŠ‚ç‚¹
 	for (int i = 0; i < 256; i++)
 	{
 		if (freq[i] > 0)
@@ -129,7 +129,7 @@ HuffTree<T>* HuffmanBuild(const std::array<std::uint64_t, 256>& freq) {
 		}
 	}
 
-	//Ñ­»·ºÏ²¢×îĞ¡Á½¿ÃÊ÷£¬Âß¼­ÍêÈ«²»±ä
+	//å¾ªç¯åˆå¹¶æœ€å°ä¸¤æ£µæ ‘ï¼Œé€»è¾‘å®Œå…¨ä¸å˜
 	while (forest->getSize() > 1) {
 		HuffTree<T>* t1 = forest->removefirst();
 		HuffTree<T>* t2 = forest->removefirst();
@@ -144,28 +144,28 @@ HuffTree<T>* HuffmanBuild(const std::array<std::uint64_t, 256>& freq) {
 	return resTree;
 }
 
-//¹ş·òÂü±àÂë½á¹ûÈ«¾ÖÊı×é
+//å“ˆå¤«æ›¼ç¼–ç ç»“æœå…¨å±€æ•°ç»„
 char char_code[256][100];
 
 template<typename T>
 void HuffmanCode(HuffNode<T>* ht1, char* Code, int length) {
 	if (ht1 == nullptr)return;
-	//µİ¹é³ö¿Ú£¬Ò¶×Ó½Úµã
+	//é€’å½’å‡ºå£ï¼Œå¶å­èŠ‚ç‚¹
 	if (ht1->left == nullptr && ht1->right == nullptr) {
 		Code[length] = '\0';
-		//Ç¿×ªÎªunsigned char£¬·ÀÖ¹char¸ºÊıÔì³ÉÊı×éÏÂ±êÔ½½ç
+		//å¼ºè½¬ä¸ºunsigned charï¼Œé˜²æ­¢charè´Ÿæ•°é€ æˆæ•°ç»„ä¸‹æ ‡è¶Šç•Œ
 		strcpy_s(char_code[static_cast<unsigned char>(ht1->val)], 100, Code);
 		return;
 	}
-	//×ó·ÖÖ§0
+	//å·¦åˆ†æ”¯0
 	Code[length] = '0';
 	HuffmanCode(ht1->left, Code, length + 1);
-	//ÓÒ·ÖÖ§1
+	//å³åˆ†æ”¯1
 	Code[length] = '1';
 	HuffmanCode(ht1->right, Code, length + 1);
 }
 
-//ÊÍ·Å¹ş·òÂüÊ÷ÄÚ´æ
+//é‡Šæ”¾å“ˆå¤«æ›¼æ ‘å†…å­˜
 template<typename T>
 void deleteHuffTree(HuffNode<T>* node) {
 	if (node == nullptr)return;
@@ -175,9 +175,10 @@ void deleteHuffTree(HuffNode<T>* node) {
 }
 
 
-//²âÊÔÈë¿Ú
+//æµ‹è¯•å…¥å£
+#ifndef HUFFMAN_LIBRARY_ONLY
 int main() {
-	//AÄ£¿é¶ÁÈ¡ÎÄ¼ş£¬»ñÈ¡Í³¼ÆĞÅÏ¢
+	//Aæ¨¡å—è¯»å–æ–‡ä»¶ï¼Œè·å–ç»Ÿè®¡ä¿¡æ¯
 	huffman::TextStats stats;
 	string errMsg;
 	bool readOk = huffman::read_and_count("test.txt", stats, errMsg);
@@ -187,14 +188,14 @@ int main() {
 		return -1;
 	}
 
-	//BÄ£¿é£ºÖ±½ÓÊ¹ÓÃAµÄfrequency½¨Ê÷
+	//Bæ¨¡å—ï¼šç›´æ¥ä½¿ç”¨Açš„frequencyå»ºæ ‘
 	HuffTree<char>* huffTree = HuffmanBuild<char>(stats.frequency);
 
 	char tempBuf[100] = { 0 };
 	HuffmanCode<char>(huffTree->getRoot(), tempBuf, 0);
 
-	//´òÓ¡×Ö·û¡¢Æµ¶È¡¢±àÂë
-	cout << "×Ö·û\tÆµ¶È\t¹ş·òÂü±àÂë" << endl;
+	//æ‰“å°å­—ç¬¦ã€é¢‘åº¦ã€ç¼–ç 
+	cout << "å­—ç¬¦\té¢‘åº¦\tå“ˆå¤«æ›¼ç¼–ç " << endl;
 	for (int i = 0; i < 256; i++)
 	{
 		if (stats.frequency[i] > 0)
@@ -204,8 +205,10 @@ int main() {
 		}
 	}
 
-	//ÊÍ·ÅÄÚ´æ
+	//é‡Šæ”¾å†…å­˜
 	deleteHuffTree(huffTree->getRoot());
 	delete huffTree;
 	return 0;
 }
+
+#endif // HUFFMAN_LIBRARY_ONLY
