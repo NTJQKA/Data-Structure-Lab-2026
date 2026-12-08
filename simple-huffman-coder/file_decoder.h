@@ -9,7 +9,6 @@ E 模块：读取 C 的码表和 D 的 .huf 文件，解码并还原原文。
 调用方提供文件路径。返回值表示解码是否完成，error 参数保留给菜单接口。
 
 解码规则：
-    跳过 C 的表头，读取 byte_id、frequency、code，用码字建解码树。
     D 的 .huf 没有文件头，从每个字节的高位读到低位。
     只读 sum(频度 × 码长) 个有效位，末字节的补零不算正文。
     走到叶子就写出对应字节并回到根。输出按二进制写入，保留原始换行。
@@ -17,6 +16,8 @@ E 模块：读取 C 的码表和 D 的 .huf 文件，解码并还原原文。
 
 #ifndef HUFFMAN_FILE_DECODER_H
 #define HUFFMAN_FILE_DECODER_H
+
+#include "code_table_format.h"
 
 #include <cstdint>
 #include <fstream>
@@ -31,8 +32,8 @@ inline bool decode_from_files(const std::string& code_path,
                               std::string& error_message) {
     error_message.clear();
     std::ifstream table(code_path);
-    std::string header;
-    if (!std::getline(table, header)) {
+    bool numeric_ids;
+    if (!read_code_table_header(table, numeric_ids)) {
         return false;
     }
 
@@ -42,11 +43,18 @@ inline bool decode_from_files(const std::string& code_path,
     };
     std::vector<Node> tree(1);
     std::uint64_t bits_left = 0;
-    std::string code;
-    int byte_id;
-    std::uint64_t frequency;
-
-    while (table >> byte_id >> frequency >> code) {
+    std::string line;
+    while (std::getline(table, line) && !is_source_bytes_marker(line)) {
+        std::istringstream row(line);
+        std::string character, code;
+        std::uint64_t frequency;
+        if (!(row >> character >> frequency >> code)) {
+            continue;
+        }
+        const int byte_id = code_table_byte(character, numeric_ids);
+        if (byte_id < 0) {
+            return false;
+        }
         bits_left += frequency * code.size();
         int node = 0;
         for (char digit : code) {

@@ -5,7 +5,6 @@ B 编码后导出的 b_to_c.tsv。
 byte_id 是十进制字节编号，frequency 是出现次数，code 是由 0 和 1 组成的字符串。
 
 对外输出：
-f1_code.txt：供 E 读取的码表，格式与输入相同。
 终端显示理论压缩比，计算方法为有效编码位数除以原始位数。
 
 调用顺序：
@@ -22,6 +21,20 @@ import csv
 from pathlib import Path
 
 HEADER = ("byte_id", "frequency", "code")
+OUTPUT_HEADER = ("character", "frequency", "code")
+
+
+def _format_character(byte_id):
+    if 33 <= byte_id <= 126:
+        return chr(byte_id)
+    escapes = {9: r"\t", 10: r"\n", 13: r"\r", 32: r"\x20"}
+    return escapes.get(byte_id, f"\\x{byte_id:02X}")
+
+
+def _table_line(character, frequency, code):
+    fields = (character, str(frequency))
+    columns = [field + " " * max(2, 28 - 2 * len(field)) + "\t" for field in fields]
+    return "".join(columns) + code + "\n"
 
 
 def export_code_table(records, output_path):
@@ -43,9 +56,9 @@ def export_code_table(records, output_path):
         encoded_bits += frequency * len(code)
 
     with open(output_path, "w", encoding="utf-8", newline="") as target:
-        writer = csv.writer(target, delimiter="\t", lineterminator="\n")
-        writer.writerow(HEADER)
-        writer.writerows(rows)
+        target.write(_table_line(*OUTPUT_HEADER))
+        for byte_id, frequency, code in rows:
+            target.write(_table_line(_format_character(byte_id), frequency, code))
     return encoded_bits / (8 * original_bytes) if original_bytes else None
 
 

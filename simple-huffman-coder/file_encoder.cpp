@@ -1,11 +1,14 @@
 #include "file_encoder.h"
-#include "text_statistics.h"
+#include "code_table_format.h"
 
+#include <array>
+#include <charconv>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
 #include <iomanip>
 #include <sstream>
 
@@ -118,16 +121,14 @@ bool encode_to_file(const std::vector<unsigned char>& bytes,
     return true;
 }
 
-// A 的 cli.h 压缩菜单会传入 C 已生成的码表路径。
-// 此函数负责读取三列 TSV，转换为 B 的 codes 数组，再调用上面的编码函数。
-bool compress_from_code_table(const TextStats& stats,
-                              const std::string& code_path,
+bool compress_from_code_table(const std::string& code_path,
                               const std::string& output_path,
                               std::string& report,
                               std::string& error_message) {
     report.clear();
     error_message.clear();
-    if (code_path == output_path) {
+    std::error_code path_error;
+    if (code_path == output_path || std::filesystem::equivalent(code_path, output_path, path_error)) {
         error_message = "码表和压缩文件应使用不同路径";
         return false;
     }
@@ -138,46 +139,46 @@ bool compress_from_code_table(const TextStats& stats,
         return false;
     }
 
-    // C 的码表首行是 byte_id、frequency、code，用 Tab 分隔。
-    // 兼容 Windows CRLF 换行及编辑器可能添加的 UTF-8 BOM。
     std::string line;
-    std::getline(table, line);
-    if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
-    }
-    if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) {
-        line.erase(0, 3);
-    }
-    if (line != "byte_id\tfrequency\tcode") {
+    bool numeric_ids;
+    if (!read_code_table_header(table, numeric_ids)) {
         error_message = "码表表头格式无效：" + code_path;
         return false;
     }
 
     char codes[256][100] = {};
+    std::array<std::uint64_t, 256> remaining{};
     long double encoded_bits = 0;
     std::size_t line_number = 1;
+    bool has_source_bytes = false;
 
     while (std::getline(table, line)) {
         ++line_number;
+        if (is_source_bytes_marker(line)) {
+            has_source_bytes = true;
+            break;
+        }
         if (line.empty() || line == "\r") {
             continue;
         }
 
         std::istringstream row(line);
-        int byte_id;
         std::uint64_t frequency;
-        std::string code, extra;
+        std::string character, code, extra;
         const std::string location = "码表第 " + std::to_string(line_number) + " 行";
 
         // 三列数据都不包含空白，流提取运算符 >> 可以依次读取它们。
-        if (!(row >> byte_id >> frequency >> code) || (row >> extra)
-            || byte_id < 0 || byte_id > 255) {
+        if (!(row >> character >> frequency >> code) || (row >> extra)) {
             error_message = location + " 的格式无效";
             return false;
         }
-        // 频数核对可以发现选错码表的情况，同时检查重复的字节编号。
-        if (frequency == 0 || frequency != stats.frequency[byte_id] || codes[byte_id][0] != '\0') {
-            error_message = location + " 的频数与原文不匹配，或字节编号重复";
+        const int byte_id = code_table_byte(character, numeric_ids);
+        if (byte_id < 0) {
+            error_message = location + " 的字符格式无效";
+            return false;
+        }
+        if (frequency == 0 || codes[byte_id][0] != '\0') {
+            error_message = location + " 的频数无效或字符重复";
             return false;
         }
         if (code.size() >= sizeof(codes[byte_id]) || code.find_first_not_of("01") != std::string::npos) {
@@ -187,31 +188,60 @@ bool compress_from_code_table(const TextStats& stats,
 
         // 复制码字及字符串结尾的 '\0'，保持与 B 的二维字符数组兼容。
         std::memcpy(codes[byte_id], code.c_str(), code.size() + 1);
+        remaining[byte_id] = frequency;
         encoded_bits += static_cast<long double>(frequency) * code.size();
     }
 
-    if (table.bad() || (!table.eof() && table.fail())) {
+    if (table.bad()) {
         error_message = "读取码表文件失败：" + code_path;
         return false;
     }
-    for (std::size_t i = 0; i < stats.frequency.size(); ++i) {
-        if (stats.frequency[i] > 0 && codes[i][0] == '\0') {
-            error_message = "码表缺少字节 " + std::to_string(i) + " 的编码";
+    if (!has_source_bytes) {
+        error_message = "此码表未保存原文顺序，请用原文重新运行第 1 步生成新版码表。";
+        return false;
+    }
+
+    std::vector<unsigned char> bytes;
+    while (std::getline(table, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.size() % 2 != 0) {
+            error_message = "码表中的原文数据不完整。";
+            return false;
+        }
+        for (std::size_t i = 0; i < line.size(); i += 2) {
+            unsigned int byte = 0;
+            const char* begin = line.data() + i;
+            const auto parsed = std::from_chars(begin, begin + 2, byte, 16);
+            if (parsed.ec != std::errc{} || parsed.ptr != begin + 2 || remaining[byte] == 0) {
+                error_message = "码表中的原文数据与字符频数不一致。";
+                return false;
+            }
+            --remaining[byte];
+            bytes.push_back(static_cast<unsigned char>(byte));
+        }
+    }
+    if (table.bad()) {
+        error_message = "读取码表中的原文数据失败。";
+        return false;
+    }
+    for (auto count : remaining) {
+        if (count != 0) {
+            error_message = "码表中的原文数据不完整。";
             return false;
         }
     }
     table.close();
 
-    if (!encode_to_file(stats.bytes, codes, output_path, error_message)) {
+    if (!encode_to_file(bytes, codes, output_path, error_message)) {
         return false;
     }
 
     // 按 C 已约定的理论压缩比公式生成 CLI 的 report。
     // 原始位数 = 原文字节数 * 8，压缩位数采用实际码字长度（不含补齐位）。
-    if (stats.bytes.empty()) {
+    if (bytes.empty()) {
         report = "原文为空，压缩比无定义";
     } else {
-        const long double ratio = encoded_bits / (8.0L * stats.bytes.size());
+        const long double ratio = encoded_bits / (8.0L * bytes.size());
         std::ostringstream formatted;
         formatted << "理论压缩比：" << std::fixed << std::setprecision(4) << ratio * 100 << '%';
         report = formatted.str();

@@ -5,6 +5,7 @@
 #undef HUFFMAN_LIBRARY_ONLY
 
 #include "cli.h"
+#include "code_table_format.h"
 #include "file_encoder.h"
 #include "file_decoder.h"
 
@@ -108,6 +109,24 @@ static bool generate_code_table(const huffman::TextStats& stats,
         if (result != 0) {
             error = result == -1 ? "无法启动 Python，请安装 Python 3 并加入 PATH。"
                                  : "C 模块执行失败，请查看上方提示。";
+            return false;
+        }
+        std::ofstream appendix(output_path, std::ios::binary | std::ios::app);
+        appendix << '\n' << huffman::source_bytes_marker << '\n';
+        const char hex[] = "0123456789ABCDEF";
+        std::size_t column = 0;
+        for (unsigned char byte : stats.bytes) {
+            appendix.put(hex[byte >> 4]);
+            appendix.put(hex[byte & 15]);
+            if (++column == 32) {
+                appendix.put('\n');
+                column = 0;
+            }
+        }
+        if (column != 0) appendix.put('\n');
+        appendix.close();
+        if (!appendix) {
+            error = "未能保存原文顺序，请重新生成码表。";
             return false;
         }
         return true;
