@@ -1,12 +1,17 @@
+#ifndef HEAP_SORT_H
+#define HEAP_SORT_H
+
 #include <iostream>
 #include <vector>
 using namespace std;
 
+inline vector<double> a;
+inline int n;
 
-//ÏòÏÂµ÷Õû
-void adjustdown(int pa,int len) {
+//å‘ä¸‹è°ƒæ•´
+inline void adjustdown(int pa, int len) {
 	int child = 2 * pa + 1;
-	while (child<len) {
+	while (child < len) {
 		if (child + 1 < len && a[child + 1] > a[child]) {
 			child++;
 		}
@@ -18,19 +23,20 @@ void adjustdown(int pa,int len) {
 		child = 2 * pa + 1;
 	}
 }
-//¶ÑÅÅĞò----´ó¸ù¶Ñ
-void HeapSort() {
+
+//å †æ’åº----å¤§æ ¹å †
+inline void HeapSort() {
 	int flag = 1;
-	//½¨¶Ñ
+	//å»ºå †
 	for (int i = n / 2; i >= 0; i--) {
-		adjustdown(i,n);
+		adjustdown(i, n);
 	}
 	for (int i = n - 1; i > 0; i--) {
 		swap(a[0], a[i]);
 		adjustdown(0, i);
 		for (int j = 0; j < n; j++) {
 			if (j == 0) {
-				cout << "µÚ" << flag++ << "ÌË½á¹û£º" << endl;
+				cout << "ç¬¬" << flag++ << "è¶Ÿç»“æœï¼š" << endl;
 			}
 			cout << a[j] << " ";
 		}
@@ -38,6 +44,4 @@ void HeapSort() {
 	}
 }
 
-
-
-
+#endif
